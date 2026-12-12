@@ -1,5 +1,5 @@
 """
-Calculation routes (BREAD): Browse, Read, Edit, Add, Delete.
+Calculation routes (BREAD) plus stats.
 
 Every route needs a valid JWT, and users can only see and change their own
 calculations.
@@ -15,12 +15,18 @@ from app.calculation_service import (
     delete_calculation,
     get_calculation,
     list_calculations,
+    summarize_calculations,
     update_calculation,
 )
 from app.database import get_db
 from app.models.user import User
 from app.routes.users import get_current_user
-from app.schemas.calculation import CalculationCreate, CalculationRead, CalculationRequest
+from app.schemas.calculation import (
+    CalculationCreate,
+    CalculationRead,
+    CalculationRequest,
+    CalculationStats,
+)
 
 router = APIRouter(prefix="/calculations", tags=["calculations"])
 
@@ -44,6 +50,16 @@ def browse_calculations(
 ):
     """Browse: return all of the logged-in user's calculations."""
     return list_calculations(db, current_user.id)
+
+
+# Has to go above /{calc_id} or "stats" gets read as an id
+@router.get("/stats", response_model=CalculationStats)
+def calculation_stats(
+    db: Session = Depends(get_db), current_user: User = Depends(get_current_user)
+):
+    """Stats: a summary of the logged-in user's calculations."""
+    calculations = list_calculations(db, current_user.id)
+    return summarize_calculations(calculations)
 
 
 @router.get("/{calc_id}", response_model=CalculationRead)

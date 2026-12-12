@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Profile</title>
+    <style>
+        body { font-family: Arial, sans-serif; background: #f4f6f8; margin: 0; padding: 16px; }
+        .card { max-width: 520px; margin: 24px auto; background: #fff; padding: 24px;
+                border-radius: 8px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1); }
+        h1 { margin-top: 0; font-size: 1.5rem; }
+        h2 { font-size: 1.15rem; margin-top: 28px; }
+        nav a { margin-right: 12px; }
+        label { display: block; margin-top: 8px; font-weight: bold; }
+        input { width: 100%; padding: 8px; margin-top: 4px; box-sizing: border-box; }
+        button { padding: 8px 12px; margin-top: 12px; background: #2563eb; color: #fff;
+                 border: none; border-radius: 4px; cursor: pointer; }
+        button.secondary { background: #6b7280; }
+        .info { background: #f9fafb; padding: 12px; border-radius: 6px; }
+        .info p { margin: 4px 0; }
+        .success { color: #15803d; }
+        .error { color: #b91c1c; }
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+    <main class="card">
+        <h1>My Profile</h1>
+        <p id="message"></p>
+        <p id="login-link" class="hidden"><a href="/login">Go to the login page</a></p>
+
+        <div id="app" class="hidden">
+            <nav><a href="/dashboard" id="dashboard-link">My calculations</a></nav>
+
+            <!-- Current details -->
+            <h2>Your details</h2>
+            <div class="info">
+                <p>Username: <strong id="current-username"></strong></p>
+                <p>Email: <strong id="current-email"></strong></p>
+                <p>Member since: <span id="member-since"></span></p>
+            </div>
+
+            <!-- Update profile -->
+            <h2>Update profile</h2>
+            <form id="profile-form" novalidate>
+                <label for="username">Username</label>
+                <input id="username" type="text">
+
+                <label for="email">Email</label>
+                <input id="email" type="email">
+
+                <button type="submit">Save profile</button>
+            </form>
+
+            <!-- Change password -->
+            <h2>Change password</h2>
+            <form id="password-form" novalidate>
+                <label for="current-password">Current password</label>
+                <input id="current-password" type="password">
+
+                <label for="new-password">New password (at least 8 characters)</label>
+                <input id="new-password" type="password">
+
+                <label for="confirm-password">Confirm new password</label>
+                <input id="confirm-password" type="password">
+
+                <button type="submit">Change password</button>
+            </form>
+
+            <button type="button" class="secondary" id="logout">Log out</button>
+        </div>
+    </main>
+
+    <script>
+        let token = localStorage.getItem('token');
+
+        const message = document.getElementById('message');
+        const appSection = document.getElementById('app');
+
+        // Show a green success message or a red error message
+        function showMessage(text, isError) {
+            message.textContent = text;
+            message.className = isError ? 'error' : 'success';
+        }
+
+        // Remove the token, hide the profile, and show the login link
+        function logOut(text, isError) {
+            localStorage.removeItem('token');
+            token = null;
+            appSection.classList.add('hidden');
+            document.getElementById('login-link').classList.remove('hidden');
+            showMessage(text, isError);
+        }
+
+        // Send a request to the API with the user's token
+        async function api(method, path, body) {
+            const options = { method: method, headers: { 'Authorization': 'Bearer ' + token } };
+            if (body) {
+                options.headers['Content-Type'] = 'application/json';
+                options.body = JSON.stringify(body);
+            }
+            const response = await fetch(path, options);
+            if (response.status === 401) {
+                // The token is missing, invalid, or expired
+                logOut('Your session has expired. Please log in again.', true);
+                return null;
+            }
+            return response;
+        }
+
+        // Show the user's details on the page and fill in the profile form
+        function showUser(user) {
+            document.getElementById('current-username').textContent = user.username;
+            document.getElementById('current-email').textContent = user.email;
+            document.getElementById('member-since').textContent =
+                new Date(user.created_at).toLocaleDateString();
+            document.getElementById('username').value = user.username;
+            document.getElementById('email').value = user.email;
+        }
+
+        // Load the logged-in user's details
+        async function loadProfile() {
+            const response = await api('GET', '/users/me');
+            if (!response) return;
+            showUser(await response.json());
+        }
+
+        // Update profile
+        document.getElementById('profile-form').addEventListener('submit', async (event) => {
+            event.preventDefault();
+            const username = document.getElementById('username').value.trim();
+            const email = document.getElementById('email').value.trim();
+
+            // Client-side checks (the server checks again)
+            if (username.length < 3 || username.length > 50) {
+                showMessage('Username must be between 3 and 50 characters.', true);
+                return;
+            }
+            if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+                showMessage('Please enter a valid email address.', true);
+                return;
+            }
+
+            const response = await api('PUT', '/users/me', { username: username, email: email });
+            if (!response) return;
+            const data = await response.json();
+            if (!response.ok) {
+                showMessage(data.error, true);
+                return;
+            }
+            showUser(data);
+            showMessage('Profile updated.', false);
+        });
+
+        // Change password
+        document.getElementById('password-form').addEventListener('submit', async (event) => {
+            event.preventDefault();
+            const currentPassword = document.getElementById('current-password').value;
+            const newPassword = document.getElementById('new-password').value;
+            const confirmPassword = document.getElementById('confirm-password').value;
+
+            // Client-side checks (the server checks again)
+            if (currentPassword.length === 0) {
+                showMessage('Please enter your current password.', true);
+                return;
+            }
+            if (newPassword.length < 8) {
+                showMessage('New password must be at least 8 characters.', true);
+                return;
+            }
+            if (newPassword !== confirmPassword) {
+                showMessage('New passwords do not match.', true);
+                return;
+            }
+            if (newPassword === currentPassword) {
+                showMessage('New password must be different from the current password.', true);
+                return;
+            }
+
+            const response = await api('POST', '/users/me/password', {
+                current_password: currentPassword,
+                new_password: newPassword,
+            });
+            if (!response) return;
+            const data = await response.json();
+            if (!response.ok) {
+                showMessage(data.error, true);
+                return;
+            }
+            // Log the user out so they sign in again with the new password
+            event.target.reset();
+            logOut('Password changed. Please log in again with your new password.', false);
+        });
+
+        document.getElementById('logout').addEventListener('click', () => {
+            logOut('You have been logged out.', false);
+        });
+
+        // When the page opens: show the profile only if the user is logged in
+        if (!token) {
+            showMessage('Please log in to see your profile.', true);
+            document.getElementById('login-link').classList.remove('hidden');
+        } else {
+            appSection.classList.remove('hidden');
+            loadProfile();
+        }
+    </script>
+</body>
+</html>
