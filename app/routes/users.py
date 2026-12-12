@@ -1,5 +1,5 @@
 """
-User routes: register, login, and the logged-in user's details.
+User routes: register, login, and profile (view, update, change password).
 """
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -9,9 +9,16 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models.user import User
-from app.schemas.user import TokenResponse, UserCreate, UserLogin, UserRead
+from app.schemas.user import (
+    PasswordChange,
+    TokenResponse,
+    UserCreate,
+    UserLogin,
+    UserRead,
+    UserUpdate,
+)
 from app.security import create_access_token, decode_access_token
-from app.user_service import authenticate_user, create_user
+from app.user_service import authenticate_user, change_password, create_user, update_user_profile
 
 router = APIRouter(prefix="/users", tags=["users"])
 
@@ -60,3 +67,32 @@ def login(credentials: UserLogin, db: Session = Depends(get_db)):
 def read_current_user(current_user: User = Depends(get_current_user)):
     """Return the logged-in user. Requires a valid token."""
     return current_user
+
+
+@router.put("/me", response_model=UserRead)
+def update_current_user(
+    user_in: UserUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Change the logged-in user's username and email."""
+    try:
+        return update_user_profile(db, current_user, user_in)
+    except IntegrityError:
+        # Another user already has this username or email
+        db.rollback()
+        raise HTTPException(status_code=400, detail="Username or email already registered")
+
+
+@router.post("/me/password")
+def change_current_user_password(
+    passwords: PasswordChange,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Change the logged-in user's password. The current password has to be right."""
+    # 400 instead of 401 so the page doesn't log the user out for a typo
+    changed = change_password(db, current_user, passwords.current_password, passwords.new_password)
+    if not changed:
+        raise HTTPException(status_code=400, detail="Current password is incorrect")
+    return {"message": "Password changed successfully"}
