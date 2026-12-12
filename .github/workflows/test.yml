@@ -91,5 +91,5 @@ jobs:
           context: .
           push: true
           tags: |
-            ${{ secrets.DOCKERHUB_USERNAME }}/assignment14:latest
-            ${{ secrets.DOCKERHUB_USERNAME }}/assignment14:${{ github.sha }}
+            ${{ secrets.DOCKERHUB_USERNAME }}/final-project:latest
+            ${{ secrets.DOCKERHUB_USERNAME }}/final-project:${{ github.sha }}

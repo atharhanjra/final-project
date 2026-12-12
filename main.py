@@ -100,6 +100,11 @@ async def dashboard_page(request: Request):
     """Serve the calculations dashboard page."""
     return templates.TemplateResponse("dashboard.html", {"request": request})
 
+@app.get("/profile")
+async def profile_page(request: Request):
+    """Serve the users profile page."""
+    return templates.TemplateResponse("profile.html", {"request": request})
+
 @app.post("/add", response_model=OperationResponse, responses={400: {"model": ErrorResponse}})
 async def add_route(operation: OperationRequest):
     """

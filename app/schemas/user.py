@@ -8,7 +8,7 @@ password or its hash.
 
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, model_validator
 
 
 class UserCreate(BaseModel):
@@ -44,3 +44,23 @@ class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
     user: UserRead
+
+class UserUpdate(BaseModel):
+    """What a logged-in user sends to change their profile."""
+
+    username: str = Field(min_length=3, max_length=50)
+    email: EmailStr
+
+
+class PasswordChange(BaseModel):
+    """What a logged-in user sends to change their password."""
+
+    current_password: str
+    new_password: str = Field(min_length=8, max_length=72)
+
+    @model_validator(mode="after")
+    def check_new_password_is_different(self):
+        """Don't allow the new password to be the same as the old one."""
+        if self.new_password == self.current_password:
+            raise ValueError("New password must be different from the current password")
+        return self

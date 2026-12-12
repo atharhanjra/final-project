@@ -61,3 +61,11 @@ class CalculationRead(BaseModel):
 
 class CalculationRequest(CalculationBase):
     """What a user sends to add or edit a calculation. The owner comes from their token."""
+
+class CalculationStats(BaseModel):
+    """Summary of a user's calculations, returned by GET /calculations/stats."""
+
+    total: int
+    by_type: dict[str, int]
+    average_result: float | None = None
+    most_used: str | None = None
